@@ -1,0 +1,141 @@
+<script>
+    // Datos de jugadores (más de 200, ficticios basados en reales; expande con datos reales)
+    const jugadores = [
+        { nombre: "Martín Palermo", goles_liga_argentina: 227, pais: "Argentina" },
+        { nombre: "Juan Román Riquelme", goles_liga_argentina: 92, pais: "Argentina" },
+        { nombre: "Ignacio Scocco", goles_liga_argentina: 138, pais: "Argentina" },
+        { nombre: "Gabriel Milito", goles_liga_argentina: 15, pais: "Argentina" },
+        // Agrega más de 200 aquí... (ejemplo: { nombre: "Lionel Messi", goles_liga_argentina: 70, pais: "Argentina" }, etc.)
+    ];
+
+    let nombreJugador = localStorage.getItem('nombre') || '';
+    let rachaActual = 0;
+    let mejorRacha = parseInt(localStorage.getItem('mejorRacha') || 0);
+    let historial = JSON.parse(localStorage.getItem('historial') || '[]');
+    let ranking = JSON.parse(localStorage.getItem('ranking') || '[]'); // Simulado para local
+    let sonidoActivado = true;
+    let modoDificil = false;
+    let jugadoresActuales = [];
+
+    // Funciones principales
+    function iniciarJuego() {
+        nombreJugador = document.getElementById('nombre').value.trim();
+        if (!nombreJugador) return alert('Ingresa un nombre válido.');
+        localStorage.setItem('nombre', nombreJugador);
+        document.getElementById('inicio').classList.add('hidden');
+        document.getElementById('menu').classList.remove('hidden');
+    }
+
+    function mostrarJuego() {
+        document.getElementById('menu').classList.add('hidden');
+        document.getElementById('juego').classList.remove('hidden');
+        cargarJugadores();
+    }
+
+    function mostrarHistorial() {
+        document.getElementById('menu').classList.add('hidden');
+        document.getElementById('historial').classList.remove('hidden');
+        cargarHistorial();
+    }
+
+    function mostrarRanking() {
+        document.getElementById('menu').classList.add('hidden');
+        document.getElementById('ranking').classList.remove('hidden');
+        cargarRanking();
+    }
+
+    function volverMenu() {
+        document.querySelectorAll('.hidden').forEach(el => el.classList.add('hidden'));
+        document.getElementById('menu').classList.remove('hidden');
+    }
+
+    function cargarJugadores() {
+        let disponibles = [...jugadores];
+        if (modoDificil) {
+            disponibles = disponibles.filter(j => Math.abs(j.goles_liga_argentina - jugadoresActuales[0]?.goles_liga_argentina || 100) < 50);
+        }
+        const [j1, j2] = disponibles.sort(() => Math.random() - 0.5).slice(0, 2);
+        jugadoresActuales = [j1, j2];
+        document.getElementById('player1').textContent = j1.nombre;
+        document.getElementById('player2').textContent = j2.nombre;
+        document.getElementById('jugador-nombre').textContent = nombreJugador;
+        document.getElementById('racha-actual').textContent = rachaActual;
+        document.getElementById('mejor-racha').textContent = mejorRacha;
+        document.getElementById('goles').classList.add('hidden');
+        document.getElementById('resultado').textContent = '';
+    }
+
+    function elegir(elemento, indice) {
+        const elegido = jugadoresActuales[indice];
+        const otro = jugadoresActuales[1 - indice];
+        const correcto = elegido.goles_liga_argentina > otro.goles_liga_argentina;
+        document.getElementById('goles1').textContent = `${jugadoresActuales[0].nombre}: ${jugadoresActuales[0].goles_liga_argentina} ⚽`;
+        document.getElementById('goles2').textContent = `${jugadoresActuales[1].nombre}: ${jugadoresActuales[1].goles_liga_argentina} ⚽`;
+        document.getElementById('goles').classList.remove('hidden');
+        setTimeout(() => {
+            document.getElementById('goles1').classList.add('reveal');
+            document.getElementById('goles2').classList.add('reveal');
+        }, 100);
+        if (correcto) {
+            rachaActual++;
+            if (rachaActual > mejorRacha) mejorRacha = rachaActual;
+            localStorage.setItem('mejorRacha', mejorRacha);
+            document.getElementById('resultado').innerHTML = `<span class="correct">✅ ¡Correcto! Nueva racha: ${rachaActual}</span>`;
+            if (sonidoActivado) new Audio('data:audio/wav;base64,...').play(); // Sonido correcto (corta para ejemplo)
+            setTimeout(() => {
+                jugadoresActuales = [elegido]; // El ganador sigue
+                cargarJugadores();
+            }, 2000);
+        } else {
+            historial.push({ fecha: new Date().toLocaleString(), racha: rachaActual });
+            localStorage.setItem('historial', JSON.stringify(historial));
+            document.getElementById('resultado').innerHTML = `<span class="incorrect">❌ Incorrecto. Perdiste la racha. Llegaste a ${rachaActual}.</span>`;
+            if (sonidoActivado) new Audio('data:audio/wav;base64,...').play(); // Sonido incorrecto
+            rachaActual = 0;
+            setTimeout(() => {
+                document.getElementById('menu').classList.remove('hidden');
+                document.getElementById('juego').classList.add('hidden');
+            }, 2000);
+        }
+    }
+
+    function cargarHistorial() {
+        const lista = document.getElementById('historial-lista');
+        lista.innerHTML = '';
+        historial.forEach(h => {
+            const row = `<tr><td>${h.fecha}</td><td>${h.racha}</td></tr>`;
+            lista.innerHTML += row;
+        });
+        document.getElementById('mejor-puntuacion').textContent = mejorRacha;
+    }
+
+    function cargarRanking() {
+        const tipo = document.getElementById('tipo-ranking').value;
+        const filtrados = tipo === 'argentina' ? ranking.filter(r => r.pais === 'Argentina') : ranking;
+        filtrados.sort((a, b) => b.racha - a.racha);
+        const lista = document.getElementById('ranking-lista');
+        lista.innerHTML = '';
+        filtrados.slice(0, 10).forEach(r => {
+            const row = `<tr><td>${r.nombre}</td><td>${r.pais}</td><td>${r.racha}</td></tr>`;
+            lista.innerHTML += row;
+        });
+    }
+
+    function toggleSound() {
+        sonidoActivado = !sonidoActivado;
+        document.getElementById('sound-toggle').innerHTML = sonidoActivado ? '🔊 Sonido' : '🔇 Mudo';
+    }
+
+    function modoDificilToggle() {
+        modoDificil = !modoDificil;
+        alert(modoDificil ? 'Modo difícil activado: jugadores con goles parecidos.' : 'Modo normal activado.');
+    }
+
+    // Inicializar al cargar la página
+    window.onload = function() {
+        if (nombreJugador) {
+            document.getElementById('inicio').classList.add('hidden');
+            document.getElementById('menu').classList.remove('hidden');
+        }
+    };
+</script>
